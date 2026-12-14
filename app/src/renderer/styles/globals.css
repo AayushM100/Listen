@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+/* Custom theme tokens for Listen */
+:root {
+  --spotify-green: #1db954;
+  --spotify-green-bright: #1ed760;
+  --text-secondary: #a1a1aa;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* Make the whole window draggable except interactive elements */
+body {
+  -webkit-app-region: no-drag;
+}

@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Listen — Floating Pure-Black Spotify Controller</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-obsidian: #050507;
+      --spotify-green: #1db954;
+      --spotify-green-bright: #1ed760;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-obsidian);
+      color: #f4f4f5;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .font-mono-code { font-family: 'JetBrains Mono', monospace; }
+
+    /* Film grain overlay */
+    .film-grain {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0.032;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Ambient drifting light orbs */
+    .ambient-orb {
+      position: fixed;
+      border-radius: 9999px;
+      filter: blur(130px);
+      pointer-events: none;
+      z-index: 0;
+      transition: background 0.9s ease;
+    }
+    .orb-primary {
+      width: 520px;
+      height: 520px;
+      top: -120px;
+      right: -80px;
+      background: rgba(29, 185, 84, 0.14);
+      animation: driftA 16s ease-in-out infinite alternate;
+    }
+    .orb-secondary {
+      width: 460px;
+      height: 460px;
+      bottom: 8%;
+      left: -120px;
+      background: rgba(148, 163, 184, 0.09);
+      animation: driftB 20s ease-in-out infinite alternate;
+    }
+
+    @keyframes driftA {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(-45px, 55px) scale(1.08); }
+    }
+    @keyframes driftB {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(60px, -40px) scale(1.06); }
+    }
+
+    /* Pro Liquid Glass Surface */
+    .liquid-glass {
+      position: relative;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.018) 100%);
+      backdrop-filter: blur(28px) saturate(180%);
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow:
+        inset 0 1px 0 0 rgba(255, 255, 255, 0.26),
+        inset 0 -1px 0 0 rgba(255, 255, 255, 0.05),
+        0 24px 56px rgba(0, 0, 0, 0.58);
+      overflow: hidden;
+    }
+
+    .liquid-glass::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(
+        280px circle at var(--mx, 50%) var(--my, 15%),
+        rgba(255, 255, 255, 0.11),
+        transparent 70%
+      );
+      opacity: var(--sheen-opacity, 0.6);
+      transition: opacity 0.25s ease;
+    }
+
+    /* Pure Black Floating Notch */
+    .notch-container {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      width: max-content;
+      max-width: calc(100vw - 24px);
+    }
+
+    .notch-shell {
+      background: #000000;
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      box-shadow:
+        0 22px 60px rgba(0, 0, 0, 0.88),
+        0 0 0 1px rgba(0, 0, 0, 0.9),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      border-radius: 28px;
+      width: 318px;
+      padding: 8px 12px;
+      transition:
+        width 0.44s cubic-bezier(0.22, 1, 0.36, 1),
+        border-radius 0.44s cubic-bezier(0.22, 1, 0.36, 1),
+        padding 0.44s cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 0.25s ease,
+        transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .notch-shell:hover {
+      border-color: rgba(255, 255, 255, 0.24);
+    }
+
+    .notch-shell.is-expanded {
+      width: 410px;
+      max-width: calc(100vw - 24px);
+      border-radius: 24px;
+      padding: 15px 18px 14px;
+    }
+
+    /* Animated Equalizer */
+    .eq-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 13px;
+    }
+    .eq-bar {
+      width: 2.5px;
+      border-radius: 2px;
+      background: #1db954;
+      height: 4px;
+      transition: height 0.2s ease;
+    }
+    .is-playing .eq-bar:nth-child(1) { animation: eq1 0.72s infinite ease-in-out; }
+    .is-playing .eq-bar:nth-child(2) { animation: eq2 0.54s infinite ease-in-out; }
+    .is-playing .eq-bar:nth-child(3) { animation: eq3 0.84s infinite ease-in-out; }
+    @keyframes eq1 { 0%, 100% { height: 4px; } 50% { height: 13px; } }
+    @keyframes eq2 { 0%, 100% { height: 12px; } 50% { height: 5px; } }
+    @keyframes eq3 { 0%, 100% { height: 6px; } 50% { height: 13px; } }
+
+    /* Transport & Progress matching user screenshot */
+    .transport-btn {
+      position: relative;
+      background: transparent;
+      border: none;
+      color: #a1a1aa;
+      width: 32px;
+      height: 32px;
+      border-radius: 9999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: color 0.16s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s ease;
+    }
+    .transport-btn:hover {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.08);
+      transform: scale(1.08);
+    }
+    .transport-btn:active { transform: scale(0.88); }
+    .transport-btn.is-active { color: #1db954; }
+    .transport-btn .active-dot {
+      position: absolute;
+      bottom: 1px;
+      left: 50%;
+      transform: translateX(-50%) scale(0);
+      width: 4px;
+      height: 4px;
+      border-radius: 9999px;
+      background: #1db954;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .transport-btn.is-active .active-dot {
+      transform: translateX(-50%) scale(1);
+    }
+
+    .play-circle-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 9999px;
+      background: #ffffff;
+      color: #000000;
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s ease;
+    }
+    .play-circle-btn:hover { transform: scale(1.08); background: #f4f4f5; }
+    .play-circle-btn:active { transform: scale(0.9); }
+
+    /* Spotify-style white progress bar that turns green on hover */
+    .spotify-progress {
+      position: relative;
+      flex: 1;
+      height: 4px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.22);
+      cursor: pointer;
+      transition: height 0.15s ease;
+    }
+    .spotify-progress:hover { height: 6px; }
+    .spotify-progress-fill {
+      position: relative;
+      height: 100%;
+      border-radius: 9999px;
+      background: #ffffff;
+      transition: background 0.15s ease, width 0.2s linear;
+    }
+    .spotify-progress:hover .spotify-progress-fill {
+      background: #1db954;
+    }
+    .spotify-progress-thumb {
+      position: absolute;
+      right: -5px;
+      top: 50%;
+      transform: translateY(-50%) scale(0);
+      width: 11px;
+      height: 11px;
+      border-radius: 9999px;
+      background: #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+      transition: transform 0.15s ease;
+    }
+    .spotify-progress:hover .spotify-progress-thumb {
+      transform: translateY(-50%) scale(1);
+    }
+
+    /* Heart pop animation */
+    @keyframes heartPop {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.35); }
+      100% { transform: scale(1); }
+    }
+    .heart-pop { animation: heartPop 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
+
+    /* Track slide-in */
+    @keyframes trackFade {
+      0% { opacity: 0; transform: translateY(4px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    .track-animate { animation: trackFade 0.26s ease-out; }
+
+    /* Subtle animated waveform bars behind glass */
+    .bg-wave-bar {
+      width: 4px;
+      border-radius: 9999px;
+      background: rgba(29, 185, 84, 0.55);
+      animation: wavePulse 1.4s ease-in-out infinite alternate;
+    }
+    @keyframes wavePulse {
+      0% { transform: scaleY(0.35); opacity: 0.4; }
+      100% { transform: scaleY(1); opacity: 0.95; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Film grain -->
+  <svg class="film-grain" aria-hidden="true">
+    <filter id="grain">
+      <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" stitchTiles="stitch" />
+    </filter>
+    <rect width="100%" height="100%" filter="url(#grain)" fill="#ffffff" />
+  </svg>
+
+  <!-- Ambient drifting light orbs -->
+  <div class="ambient-orb orb-primary" id="orb-primary"></div>
+  <div class="ambient-orb orb-secondary"></div>
+
+  <!-- FLOATING PURE-BLACK SPOTIFY NOTCH (FIXED TOP-CENTER) -->
+  <div class="notch-container" id="notch-container">
+    <div class="notch-shell is-expanded is-playing" id="notch">
+      <!-- COMPACT PILL STATE -->
+      <div id="notch-compact" class="hidden items-center justify-between gap-2.5">
+        <div id="art-sm" class="w-6 h-6 rounded-md shrink-0 cursor-pointer transition-all duration-300" style="background: linear-gradient(135deg, #1db954, #083819);"></div>
+        <button type="button" id="title-sm" class="text-left text-[13px] font-medium text-white truncate flex-1 bg-transparent border-0 cursor-pointer p-0">Starboy</button>
+        <div class="eq-bars shrink-0 mr-1" aria-hidden="true">
+          <span class="eq-bar"></span>
+          <span class="eq-bar"></span>
+          <span class="eq-bar"></span>
+        </div>
+        <div class="flex items-center gap-0.5 shrink-0">
+          <button type="button" id="mini-prev" class="transport-btn !w-6 !h-6" aria-label="Previous track">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+          </button>
+          <button type="button" id="mini-play" class="transport-btn !w-6 !h-6 !text-[#1db954]" aria-label="Play or pause">
+            <svg id="mini-play-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+          </button>
+          <button type="button" id="mini-next" class="transport-btn !w-6 !h-6" aria-label="Next track">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+          </button>
+          <button type="button" id="mini-expand" class="transport-btn !w-6 !h-6" aria-label="Expand notch">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- EXPANDED NOTCH STATE -->
+      <div id="notch-expanded" class="flex flex-col gap-3">
+        <!-- Top Track Row -->
+        <div class="flex items-center gap-3">
+          <div id="art-lg" class="w-11 h-11 rounded-xl shrink-0 shadow-lg transition-all duration-300 flex items-center justify-center" style="background: linear-gradient(135deg, #1db954, #083819);">
+            <div class="eq-bars" aria-hidden="true">
+              <span class="eq-bar !bg-white/90"></span>
+              <span class="eq-bar !bg-white/90"></span>
+              <span class="eq-bar !bg-white/90"></span>
+            </div>
+          </div>
+          <div class="min-w-0 flex-1">
+            <div id="title-lg" class="text-sm font-semibold text-white truncate">Starboy</div>
+            <div id="artist-lg" class="text-xs text-zinc-400 truncate">The Weeknd, Daft Punk</div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" id="like-btn" class="transport-btn !w-7 !h-7" aria-label="Like track" title="Save to Liked Songs">
+              <svg id="like-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+              </svg>
+            </button>
+            <button type="button" id="playlists-toggle" class="transport-btn !w-7 !h-7 is-active" aria-label="Toggle playlists" title="Switch Playlist">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>
+              </svg>
+            </button>
+            <button type="button" id="collapse-btn" class="transport-btn !w-7 !h-7 bg-white/[0.07]" aria-label="Collapse notch" title="Collapse (Ctrl+Shift+Space)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 15l-6-6-6 6"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- EXACT TRANSPORT BAR FROM SCREENSHOT: Shuffle, Prev, White Play Circle, Next, Repeat -->
+        <div class="flex items-center justify-center gap-4 pt-0.5">
+          <button type="button" id="shuffle-btn" class="transport-btn is-active" aria-label="Shuffle" title="Shuffle">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>
+            </svg>
+            <span class="active-dot"></span>
+          </button>
+
+          <button type="button" id="prev-btn" class="transport-btn" aria-label="Previous track" title="Previous">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+          </button>
+
+          <button type="button" id="play-btn" class="play-circle-btn" aria-label="Play or pause" title="Play / Pause">
+            <svg id="play-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+          </button>
+
+          <button type="button" id="next-btn" class="transport-btn" aria-label="Next track" title="Next">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+          </button>
+
+          <button type="button" id="repeat-btn" class="transport-btn" aria-label="Repeat" title="Repeat">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 1l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3"/>
+            </svg>
+            <span class="active-dot"></span>
+          </button>
+        </div>
+
+        <!-- PROGRESS BAR BELOW CONTROLS (White fill -> Green on hover) -->
+        <div class="flex items-center gap-2.5 text-[11px] text-zinc-400 font-mono-code tabular-nums">
+          <span id="time-cur" class="w-8 text-right">0:29</span>
+          <div class="spotify-progress" id="progress-track" title="Click to seek">
+            <div class="spotify-progress-fill" id="progress-fill" style="width: 20%;">
+              <span class="spotify-progress-thumb"></span>
+            </div>
+          </div>
+          <span id="time-tot" class="w-8">2:25</span>
+        </div>
+
+        <!-- PLAYLIST SWITCHER DRAWER -->
+        <div id="playlist-drawer" class="border-t border-white/10 pt-2.5 flex flex-col gap-1">
+          <div class="flex items-center justify-between px-1 mb-1">
+            <span class="text-[11px] uppercase tracking-wider text-zinc-500 font-medium">Switch Playlist</span>
+            <div class="flex items-center gap-1.5 text-[11px] text-zinc-400">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+              <input id="vol-slider" type="range" min="0" max="100" value="78" class="w-14 accent-[#1db954] h-1 cursor-pointer" aria-label="Volume">
+            </div>
+          </div>
+          <div id="playlist-items" class="flex flex-col gap-1"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN LANDING PAGE -->
+  <div class="relative z-10">
+    <!-- Top Glass Navbar -->
+    <header class="max-w-5xl mx-auto px-5 pt-24 sm:pt-6 flex items-center justify-between">
+      <a href="#top" class="flex items-center text-white no-underline group" aria-label="Listen Home">
+        <svg width="108" height="40" viewBox="0 0 108 40" fill="none" xmlns="http://www.w3.org/2000/svg" class="transition-transform duration-200 group-hover:scale-[1.04]">
+          <!-- Headphone headband arch -->
+          <path d="M12 24V18C12 8.611 20.611 2 30 2H78C87.389 2 96 8.611 96 18V24" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+          <!-- Left earcup -->
+          <rect x="4" y="18" width="11" height="18" rx="5.5" fill="#000000" stroke="#1db954" stroke-width="2"/>
+          <!-- Right earcup -->
+          <rect x="93" y="18" width="11" height="18" rx="5.5" fill="#000000" stroke="#1db954" stroke-width="2"/>
+          <!-- Inner pill framing "Listen" across the entire interior -->
+          <rect x="19" y="10" width="70" height="24" rx="12" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
+          <text x="54" y="23" text-anchor="middle" dominant-baseline="central" fill="#ffffff" font-family="Inter, sans-serif" font-weight="700" font-size="14" letter-spacing="-0.02em">Listen</text>
+        </svg>
+      </a>
+      <nav class="hidden md:flex items-center gap-6 text-xs text-zinc-400">
+        <a href="#workspace-demo" class="hover:text-white transition-colors">Live Preview</a>
+        <a href="#features" class="hover:text-white transition-colors">Features</a>
+        <a href="#setup" class="hover:text-white transition-colors">Quick Start</a>
+        <a href="#faq" class="hover:text-white transition-colors">FAQ</a>
+      </nav>
+      <button type="button" class="open-download-btn liquid-glass !rounded-full px-4 py-1.5 text-xs font-medium text-white hover:scale-[1.03] active:scale-[0.97] transition-transform cursor-pointer">
+        Download v1.0
+      </button>
+    </header>
+
+    <!-- HERO SECTION WITH Z-DEPTH OVERLAP -->
+    <section id="top" class="max-w-5xl mx-auto px-5 pt-[410px] sm:pt-[420px] pb-20 relative">
+      <!-- Vivid Elements Tucked Behind Glass Edge for Real Refraction -->
+      <div class="hidden sm:flex items-end gap-2 absolute right-10 top-[350px] pointer-events-none select-none z-0 opacity-85" aria-hidden="true">
+        <div id="hero-refraction-disc" class="w-44 h-44 rounded-full transition-all duration-700" style="background: radial-gradient(circle at 35% 35%, #1ed760, #0d5c2b 65%, #050507 100%);"></div>
+        <div class="flex items-end gap-1.5 h-24 pb-4 -ml-10">
+          <span class="bg-wave-bar h-10" style="animation-delay: 0s;"></span>
+          <span class="bg-wave-bar h-20" style="animation-delay: 0.2s;"></span>
+          <span class="bg-wave-bar h-14" style="animation-delay: 0.4s;"></span>
+          <span class="bg-wave-bar h-24" style="animation-delay: 0.1s;"></span>
+          <span class="bg-wave-bar h-12" style="animation-delay: 0.3s;"></span>
+        </div>
+      </div>
+
+      <div class="liquid-glass rounded-[32px] p-7 sm:p-11 relative z-10 max-w-3xl">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.06] border border-white/15 text-xs text-zinc-300 mb-6">
+          <span class="w-2 h-2 rounded-full bg-[#1db954] animate-pulse"></span>
+          <span>Live Floating Notch Active Above — Try Clicking It</span>
+        </div>
+
+        <h1 class="text-4xl sm:text-6xl font-semibold tracking-[-0.035em] leading-[1.03] text-white mb-5">
+          Skip tracks and switch playlists without leaving your screen.
+        </h1>
+
+        <p class="text-base sm:text-lg text-zinc-300/80 leading-relaxed max-w-xl mb-8">
+          A pure-black, always-on-top desktop Notch built for Spotify. Stay in VS Code, Chrome, or your game while controlling playback in one click.
+        </p>
+
+        <!-- OS Selector + Primary Download CTA -->
+        <div class="flex flex-wrap items-center gap-3 mb-6">
+          <div class="inline-flex p-1 rounded-full bg-black/50 border border-white/10">
+            <button type="button" id="os-win" class="px-3.5 py-1.5 rounded-full text-xs font-medium bg-white text-black transition-all cursor-pointer">Windows (.exe)</button>
+            <button type="button" id="os-mac" class="px-3.5 py-1.5 rounded-full text-xs font-medium text-zinc-400 hover:text-white transition-all cursor-pointer">macOS (.dmg)</button>
+          </div>
+          <button type="button" id="hero-download-btn" class="open-download-btn px-6 py-2.5 rounded-full bg-[#1db954] hover:bg-[#1ed760] text-black text-sm font-semibold transition-all hover:scale-[1.03] active:scale-[0.97] cursor-pointer flex items-center gap-2">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span id="download-label">Download for Windows (v1.0)</span>
+          </button>
+          <a href="#workspace-demo" class="px-5 py-2.5 rounded-full bg-white/[0.07] hover:bg-white/[0.13] border border-white/15 text-sm font-medium text-white transition-all">
+            Test Over Apps
+          </a>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-zinc-400">
+          <span>Spotify Premium Required</span>
+          <span>•</span>
+          <span>PKCE OAuth (No Client Secret)</span>
+          <span>•</span>
+          <span>Hotkey: <kbd class="px-1.5 py-0.5 rounded bg-white/10 text-zinc-200 font-mono-code">Ctrl+Shift+Space</kbd></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE "FLOATS OVER ANY APP" SIMULATOR -->
+    <section id="workspace-demo" class="max-w-5xl mx-auto px-5 py-14 relative">
+      <div class="hidden sm:block absolute -left-6 top-20 w-36 h-36 rounded-full pointer-events-none z-0 opacity-75" style="background: radial-gradient(circle at 35% 35%, #38bdf8, #1e3a8a 68%, #050507 100%);" aria-hidden="true"></div>
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+        <div>
+          <p class="text-xs uppercase tracking-widest text-[#1db954] font-semibold mb-2">Zero Context Switching</p>
+          <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight text-white">Floats cleanly over whatever you’re doing.</h2>
+        </div>
+        <div class="inline-flex p-1 rounded-full bg-white/[0.05] border border-white/10 self-start">
+          <button type="button" class="scene-btn px-3.5 py-1.5 rounded-full text-xs font-medium bg-white/15 text-white cursor-pointer" data-scene="vscode">VS Code</button>
+          <button type="button" class="scene-btn px-3.5 py-1.5 rounded-full text-xs font-medium text-zinc-400 hover:text-white cursor-pointer" data-scene="browser">Chrome</button>
+          <button type="button" class="scene-btn px-3.5 py-1.5 rounded-full text-xs font-medium text-zinc-400 hover:text-white cursor-pointer" data-scene="figma">Design Canvas</button>
+        </div>
+      </div>
+
+      <div class="liquid-glass rounded-[28px] p-5 sm:p-7">
+        <div id="simulated-screen" class="rounded-2xl bg-[#0d1117] border border-white/10 p-5 min-h-[220px] flex flex-col justify-between transition-all duration-300">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- BENTO FEATURE GRID -->
+    <section id="features" class="max-w-5xl mx-auto px-5 py-14 relative">
+      <div class="hidden sm:block absolute right-2 top-24 w-40 h-40 rounded-full pointer-events-none z-0 opacity-80" style="background: radial-gradient(circle at 35% 35%, #1ed760, #0d5c2b 65%, #050507 100%);" aria-hidden="true"></div>
+      <div class="hidden sm:block absolute left-10 bottom-6 w-28 h-28 rounded-full pointer-events-none z-0 opacity-65" style="background: radial-gradient(circle at 35% 35%, #a855f7, #3b0764 68%, #050507 100%);" aria-hidden="true"></div>
+      <div class="mb-8">
+        <p class="text-xs uppercase tracking-widest text-[#1db954] font-semibold mb-2">Engineered For Flow</p>
+        <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight text-white">Everything you need. Nothing in your way.</h2>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="liquid-glass rounded-[24px] p-6 md:col-span-2">
+          <div class="text-xs font-mono-code text-[#1db954] mb-3">01 / INSTANT PLAYLISTS</div>
+          <h3 class="text-lg font-semibold text-white mb-2">Switch playlists in one click</h3>
+          <p class="text-sm text-zinc-400 leading-relaxed mb-4">
+            Fetches your personal playlists via <code class="font-mono-code text-zinc-200">GET /v1/me/playlists</code> and switches playback immediately with <code class="font-mono-code text-zinc-200">context_uri</code>—no Alt-Tabbing to Spotify.
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <span class="px-3 py-1 rounded-full text-xs bg-black/70 border border-white/10 text-zinc-300">Late Night Coding</span>
+            <span class="px-3 py-1 rounded-full text-xs bg-[#1db954]/15 border border-[#1db954]/40 text-[#1ed760]">Deep Focus</span>
+            <span class="px-3 py-1 rounded-full text-xs bg-black/70 border border-white/10 text-zinc-300">After Hours Drive</span>
+          </div>
+        </div>
+
+        <div class="liquid-glass rounded-[24px] p-6">
+          <div class="text-xs font-mono-code text-[#1db954] mb-3">02 / PURE BLACK</div>
+          <h3 class="text-lg font-semibold text-white mb-2">60–30–10 Spotify Vibe</h3>
+          <p class="text-sm text-zinc-400 leading-relaxed">
+            Pure <code class="font-mono-code text-zinc-200">#000000</code> shell, crisp white controls, and 10% <code class="font-mono-code text-zinc-200">#1DB954</code> accents so it blends into your top bezel.
+          </p>
+        </div>
+
+        <div class="liquid-glass rounded-[24px] p-6">
+          <div class="text-xs font-mono-code text-[#1db954] mb-3">03 / SMART POLLING</div>
+          <h3 class="text-lg font-semibold text-white mb-2">Zero Rate-Limit Anxiety</h3>
+          <p class="text-sm text-zinc-400 leading-relaxed">
+            Polls playback only when expanded and pauses automatically when idle—staying well under Spotify’s quota limits.
+          </p>
+        </div>
+
+        <div class="liquid-glass rounded-[24px] p-6 md:col-span-2">
+          <div class="text-xs font-mono-code text-[#1db954] mb-3">04 / OPEN SOURCE &amp; SAFE</div>
+          <h3 class="text-lg font-semibold text-white mb-2">OAuth 2.0 PKCE with zero leaked secrets</h3>
+          <p class="text-sm text-zinc-400 leading-relaxed">
+            Built with Electron, React, TypeScript, and Framer Motion. Uses local loopback auth on <code class="font-mono-code text-zinc-200">127.0.0.1:8888/callback</code> so you can safely push the full repo to GitHub and share releases with friends.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3-STEP QUICK START -->
+    <section id="setup" class="max-w-5xl mx-auto px-5 py-14">
+      <div class="mb-8">
+        <p class="text-xs uppercase tracking-widest text-[#1db954] font-semibold mb-2">Ready In 60 Seconds</p>
+        <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight text-white">How your friends get started</h2>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="liquid-glass rounded-[22px] p-6">
+          <div class="w-8 h-8 rounded-full bg-white text-black font-semibold text-sm flex items-center justify-center mb-4">1</div>
+          <h3 class="text-base font-semibold text-white mb-1.5">Download the installer</h3>
+          <p class="text-sm text-zinc-400">Grab the <code class="font-mono-code text-zinc-200">.exe</code> or <code class="font-mono-code text-zinc-200">.dmg</code> from GitHub Releases and launch Listen.</p>
+        </div>
+        <div class="liquid-glass rounded-[22px] p-6">
+          <div class="w-8 h-8 rounded-full bg-white text-black font-semibold text-sm flex items-center justify-center mb-4">2</div>
+          <h3 class="text-base font-semibold text-white mb-1.5">Connect Spotify once</h3>
+          <p class="text-sm text-zinc-400">Approve playback permissions in your browser via PKCE. Make sure your Spotify email is on the app allowlist.</p>
+        </div>
+        <div class="liquid-glass rounded-[22px] p-6">
+          <div class="w-8 h-8 rounded-full bg-[#1db954] text-black font-semibold text-sm flex items-center justify-center mb-4">3</div>
+          <h3 class="text-base font-semibold text-white mb-1.5">Keep listening in flow</h3>
+          <p class="text-sm text-zinc-400">Click the floating Notch anytime or press <code class="font-mono-code text-zinc-200">Ctrl+Shift+Space</code> to toggle it.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE FAQ -->
+    <section id="faq" class="max-w-5xl mx-auto px-5 py-14 relative">
+      <div class="hidden sm:block absolute -right-4 bottom-10 w-32 h-32 rounded-full pointer-events-none z-0 opacity-70" style="background: radial-gradient(circle at 35% 35%, #f43f5e, #4c0519 70%, #050507 100%);" aria-hidden="true"></div>
+      <h2 class="text-2xl font-semibold tracking-tight text-white mb-6">Common Questions</h2>
+      <div class="flex flex-col gap-3">
+        <div class="liquid-glass rounded-2xl p-5 cursor-pointer faq-item">
+          <div class="flex items-center justify-between gap-4">
+            <span class="text-sm font-medium text-white">Does it require Spotify Premium?</span>
+            <span class="text-zinc-400 text-lg faq-plus">+</span>
+          </div>
+          <p class="faq-body hidden text-sm text-zinc-400 mt-3 mb-0 leading-relaxed">
+            Yes. Spotify’s Web API playback endpoints (Play, Pause, Next, Previous, and Playlist switching) require an active Spotify Premium account.
+          </p>
+        </div>
+        <div class="liquid-glass rounded-2xl p-5 cursor-pointer faq-item">
+          <div class="flex items-center justify-between gap-4">
+            <span class="text-sm font-medium text-white">How many friends can try my build?</span>
+            <span class="text-zinc-400 text-lg faq-plus">+</span>
+          </div>
+          <p class="faq-body hidden text-sm text-zinc-400 mt-3 mb-0 leading-relaxed">
+            In Spotify Development Mode, one Client ID supports up to 5 allowlisted users (you + 4 friends). For more friends, they can paste their own free Spotify Client ID inside Listen Settings.
+          </p>
+        </div>
+        <div class="liquid-glass rounded-2xl p-5 cursor-pointer faq-item">
+          <div class="flex items-center justify-between gap-4">
+            <span class="text-sm font-medium text-white">Can I drag the Notch anywhere on my screen?</span>
+            <span class="text-zinc-400 text-lg faq-plus">+</span>
+          </div>
+          <p class="faq-body hidden text-sm text-zinc-400 mt-3 mb-0 leading-relaxed">
+            Yes—it docks at the top-center by default, or you can drag it to any corner. Pointer movement under 4px counts as a click; movement over 4px drags the window.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer class="max-w-5xl mx-auto px-5 py-10 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
+      <span>Listen — Built with Electron, React &amp; Spotify Web API</span>
+      <div class="flex items-center gap-4">
+        <button type="button" class="open-download-btn text-zinc-300 hover:text-white bg-transparent border-0 cursor-pointer p-0 text-xs">Download v1.0</button>
+        <a href="#top" class="text-zinc-400 hover:text-white">Back to top</a>
+      </div>
+    </footer>
+  </div>
+
+  <!-- DOWNLOAD MODAL (IN-PAGE, NO BROWSER ALERT) -->
+  <div id="download-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+    <div class="liquid-glass rounded-[28px] p-7 max-w-md w-full relative">
+      <button type="button" id="close-modal" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/10 text-zinc-300 hover:text-white flex items-center justify-center border-0 cursor-pointer">✕</button>
+      <div class="inline-flex items-center gap-2 text-xs text-[#1db954] font-mono-code mb-2">GITHUB RELEASE PREVIEW</div>
+      <h3 class="text-xl font-semibold text-white mb-2" id="modal-title">Listen for Windows (.exe)</h3>
+      <p class="text-sm text-zinc-300/80 leading-relaxed mb-5">
+        Once you run <code class="font-mono-code text-zinc-200">npm run build</code> on Day 3, link this button directly to your GitHub Releases asset URL.
+      </p>
+      <div class="rounded-xl bg-black/60 border border-white/10 p-3.5 text-xs font-mono-code text-zinc-300 mb-5">
+        <div>Version: v1.0.0</div>
+        <div>Auth: Spotify OAuth 2.0 PKCE</div>
+        <div>Redirect: http://127.0.0.1:8888/callback</div>
+      </div>
+      <button type="button" id="confirm-close-modal" class="w-full py-2.5 rounded-full bg-[#1db954] hover:bg-[#1ed760] text-black font-semibold text-sm border-0 cursor-pointer transition-colors">
+        Got it
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const TRACKS = [
+      {
+        playlist: 'Late Night Coding',
+        title: 'Starboy',
+        artist: 'The Weeknd, Daft Punk',
+        elapsed: 29,
+        duration: 145,
+        grad: 'linear-gradient(135deg, #1db954, #083819)',
+        disc: 'radial-gradient(circle at 35% 35%, #1ed760, #0d5c2b 65%, #050507 100%)',
+        orb: 'rgba(29, 185, 84, 0.15)'
+      },
+      {
+        playlist: 'Deep Focus',
+        title: 'Time',
+        artist: 'Hans Zimmer',
+        elapsed: 84,
+        duration: 275,
+        grad: 'linear-gradient(135deg, #38bdf8, #0f172a)',
+        disc: 'radial-gradient(circle at 35% 35%, #38bdf8, #1e3a8a 65%, #050507 100%)',
+        orb: 'rgba(56, 189, 248, 0.14)'
+      },
+      {
+        playlist: 'After Hours Drive',
+        title: 'Midnight City',
+        artist: 'M83',
+        elapsed: 65,
+        duration: 243,
+        grad: 'linear-gradient(135deg, #f43f5e, #4c0519)',
+        disc: 'radial-gradient(circle at 35% 35%, #fb7185, #881337 65%, #050507 100%)',
+        orb: 'rgba(244, 63, 94, 0.14)'
+      },
+      {
+        playlist: 'Workout Phonk',
+        title: 'Metamorphosis',
+        artist: 'INTERWORLD',
+        elapsed: 41,
+        duration: 142,
+        grad: 'linear-gradient(135deg, #a855f7, #2e1065)',
+        disc: 'radial-gradient(circle at 35% 35%, #c084fc, #581c87 65%, #050507 100%)',
+        orb: 'rgba(168, 85, 247, 0.14)'
+      }
+    ];
+
+    let idx = 0;
+    let isPlaying = true;
+    let isExpanded = true;
+    let showPlaylists = true;
+    let isLiked = false;
+    let elapsed = TRACKS[0].elapsed;
+    let selectedOS = 'win';
+
+    const notch = document.getElementById('notch');
+    const compactView = document.getElementById('notch-compact');
+    const expandedView = document.getElementById('notch-expanded');
+    const playlistDrawer = document.getElementById('playlist-drawer');
+    const playlistItemsEl = document.getElementById('playlist-items');
+
+    function fmt(sec) {
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+
+    function setExpanded(expand) {
+      isExpanded = expand;
+      notch.classList.toggle('is-expanded', expand);
+      if (expand) {
+        compactView.classList.add('hidden');
+        compactView.classList.remove('flex');
+        expandedView.classList.remove('hidden');
+        expandedView.classList.add('flex');
+      } else {
+        expandedView.classList.add('hidden');
+        expandedView.classList.remove('flex');
+        compactView.classList.remove('hidden');
+        compactView.classList.add('flex');
+      }
+    }
+
+    function renderPlaylists() {
+      playlistItemsEl.innerHTML = TRACKS.map((t, i) => `
+        <button type="button" data-idx="${i}" class="playlist-choice w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs border-0 cursor-pointer transition-all ${i === idx ? 'bg-[#1db954]/15 text-white font-medium' : 'bg-transparent text-zinc-400 hover:bg-white/[0.06] hover:text-white'}">
+          <span class="truncate">${t.playlist}</span>
+          <span class="w-1.5 h-1.5 rounded-full bg-[#1db954] ${i === idx ? 'opacity-100' : 'opacity-0'}"></span>
+        </button>
+      `).join('');
+
+      playlistItemsEl.querySelectorAll('.playlist-choice').forEach(btn => {
+        btn.addEventListener('click', () => {
+          idx = Number(btn.dataset.idx);
+          elapsed = TRACKS[idx].elapsed;
+          isPlaying = true;
+          syncTrack();
+          syncPlay();
+        });
+      });
+    }
+
+    function syncTrack() {
+      const t = TRACKS[idx];
+      const titleLg = document.getElementById('title-lg');
+      titleLg.classList.remove('track-animate');
+      void titleLg.offsetWidth;
+      titleLg.classList.add('track-animate');
+
+      document.getElementById('title-sm').textContent = t.title;
+      titleLg.textContent = t.title;
+      document.getElementById('artist-lg').textContent = t.artist;
+      document.getElementById('art-sm').style.background = t.grad;
+      document.getElementById('art-lg').style.background = t.grad;
+      document.getElementById('hero-refraction-disc').style.background = t.disc;
+      document.getElementById('orb-primary').style.background = t.orb;
+      syncProgress();
+      renderPlaylists();
+    }
+
+    function syncProgress() {
+      const dur = TRACKS[idx].duration;
+      const pct = Math.min(100, (elapsed / dur) * 100);
+      document.getElementById('time-cur').textContent = fmt(elapsed);
+      document.getElementById('time-tot').textContent = fmt(dur);
+      document.getElementById('progress-fill').style.width = `${pct}%`;
+    }
+
+    function syncPlay() {
+      notch.classList.toggle('is-playing', isPlaying);
+      const icon = isPlaying
+        ? '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>'
+        : '<path d="M8 5v14l11-7z"/>';
+      document.getElementById('play-icon').innerHTML = icon;
+      document.getElementById('mini-play-icon').innerHTML = icon;
+    }
+
+    function nextTrack() {
+      idx = (idx + 1) % TRACKS.length;
+      elapsed = TRACKS[idx].elapsed;
+      isPlaying = true;
+      syncTrack();
+      syncPlay();
+    }
+
+    function prevTrack() {
+      idx = (idx - 1 + TRACKS.length) % TRACKS.length;
+      elapsed = TRACKS[idx].elapsed;
+      isPlaying = true;
+      syncTrack();
+      syncPlay();
+    }
+
+    function togglePlay() {
+      isPlaying = !isPlaying;
+      syncPlay();
+    }
+
+    // Live progress ticker
+    setInterval(() => {
+      if (!isPlaying) return;
+      elapsed += 1;
+      if (elapsed >= TRACKS[idx].duration) {
+        nextTrack();
+      } else {
+        syncProgress();
+      }
+    }, 1000);
+
+    // Wire Notch buttons
+    document.getElementById('art-sm').addEventListener('click', () => setExpanded(true));
+    document.getElementById('title-sm').addEventListener('click', () => setExpanded(true));
+    document.getElementById('mini-expand').addEventListener('click', () => setExpanded(true));
+    document.getElementById('collapse-btn').addEventListener('click', () => setExpanded(false));
+
+    document.getElementById('play-btn').addEventListener('click', togglePlay);
+    document.getElementById('mini-play').addEventListener('click', togglePlay);
+    document.getElementById('next-btn').addEventListener('click', nextTrack);
+    document.getElementById('mini-next').addEventListener('click', nextTrack);
+    document.getElementById('prev-btn').addEventListener('click', prevTrack);
+    document.getElementById('mini-prev').addEventListener('click', prevTrack);
+
+    document.getElementById('shuffle-btn').addEventListener('click', e => e.currentTarget.classList.toggle('is-active'));
+    document.getElementById('repeat-btn').addEventListener('click', e => e.currentTarget.classList.toggle('is-active'));
+
+    document.getElementById('playlists-toggle').addEventListener('click', e => {
+      showPlaylists = !showPlaylists;
+      e.currentTarget.classList.toggle('is-active', showPlaylists);
+      playlistDrawer.classList.toggle('hidden', !showPlaylists);
+    });
+
+    document.getElementById('like-btn').addEventListener('click', e => {
+      isLiked = !isLiked;
+      const btn = e.currentTarget;
+      const svg = document.getElementById('like-icon');
+      btn.classList.toggle('is-active', isLiked);
+      svg.setAttribute('fill', isLiked ? '#1db954' : 'none');
+      svg.classList.remove('heart-pop');
+      void svg.offsetWidth;
+      svg.classList.add('heart-pop');
+    });
+
+    document.getElementById('progress-track').addEventListener('click', e => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      elapsed = Math.floor(ratio * TRACKS[idx].duration);
+      syncProgress();
+    });
+
+    // Global hotkey demo (Ctrl+Shift+Space)
+    window.addEventListener('keydown', e => {
+      if (e.ctrlKey && e.shiftKey && e.code === 'Space') {
+        e.preventDefault();
+        setExpanded(!isExpanded);
+      }
+    });
+
+    // Cursor-reactive specular sheen on all .liquid-glass cards
+    document.querySelectorAll('.liquid-glass').forEach(card => {
+      card.addEventListener('mousemove', e => {
+        const r = card.getBoundingClientRect();
+        card.style.setProperty('--mx', `${((e.clientX - r.left) / r.width) * 100}%`);
+        card.style.setProperty('--my', `${((e.clientY - r.top) / r.height) * 100}%`);
+      });
+    });
+
+    // OS Download switcher & Modal
+    const osWin = document.getElementById('os-win');
+    const osMac = document.getElementById('os-mac');
+    const dlLabel = document.getElementById('download-label');
+    const modalTitle = document.getElementById('modal-title');
+
+    function setOS(os) {
+      selectedOS = os;
+      if (os === 'win') {
+        osWin.className = 'px-3.5 py-1.5 rounded-full text-xs font-medium bg-white text-black transition-all cursor-pointer';
+        osMac.className = 'px-3.5 py-1.5 rounded-full text-xs font-medium text-zinc-400 hover:text-white transition-all cursor-pointer';
+        dlLabel.textContent = 'Download for Windows (v1.0)';
+        modalTitle.textContent = 'Listen for Windows (.exe)';
+      } else {
+        osMac.className = 'px-3.5 py-1.5 rounded-full text-xs font-medium bg-white text-black transition-all cursor-pointer';
+        osWin.className = 'px-3.5 py-1.5 rounded-full text-xs font-medium text-zinc-400 hover:text-white transition-all cursor-pointer';
+        dlLabel.textContent = 'Download for macOS (v1.0)';
+        modalTitle.textContent = 'Listen for macOS (.dmg)';
+      }
+    }
+    osWin.addEventListener('click', () => setOS('win'));
+    osMac.addEventListener('click', () => setOS('mac'));
+
+    const modal = document.getElementById('download-modal');
+    document.querySelectorAll('.open-download-btn').forEach(b => {
+      b.addEventListener('click', () => {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      });
+    });
+    function closeModal() {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+    document.getElementById('close-modal').addEventListener('click', closeModal);
+    document.getElementById('confirm-close-modal').addEventListener('click', closeModal);
+
+    // Simulated workspace switcher
+    const SCENES = {
+      vscode: `
+        <div class="flex items-center justify-between text-xs text-zinc-400 border-b border-white/10 pb-3">
+          <span class="font-mono-code text-zinc-300">src/main/spotifyAuth.ts — Visual Studio Code</span>
+          <span class="text-[#1db954]">TypeScript</span>
+        </div>
+        <pre class="font-mono-code text-xs text-zinc-300 leading-relaxed my-4 overflow-x-auto"><code>export async function switchPlaylist(contextUri: string, token: string) {
+  await fetch('https://api.spotify.com/v1/me/player/play', {
+    method: 'PUT',
+    headers: { Authorization: \`Bearer \${token}\` },
+    body: JSON.stringify({ context_uri: contextUri })
+  });
+}</code></pre>
+        <div class="text-xs text-zinc-500">Notice how the pure-black Notch stays docked above your editor without stealing focus.</div>
+      `,
+      browser: `
+        <div class="flex items-center gap-2 text-xs text-zinc-400 border-b border-white/10 pb-3">
+          <span class="w-2.5 h-2.5 rounded-full bg-red-500/70"></span>
+          <span class="w-2.5 h-2.5 rounded-full bg-yellow-500/70"></span>
+          <span class="w-2.5 h-2.5 rounded-full bg-green-500/70"></span>
+          <span class="ml-2 px-3 py-1 rounded-full bg-white/5 text-zinc-300 font-mono-code">https://developer.spotify.com/dashboard</span>
+        </div>
+        <div class="my-5 grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="p-3 rounded-xl bg-white/[0.04] border border-white/10">
+            <div class="text-xs text-zinc-400">Active Tabs</div>
+            <div class="text-sm font-semibold text-white mt-1">18 Tabs Open</div>
+          </div>
+          <div class="p-3 rounded-xl bg-white/[0.04] border border-white/10">
+            <div class="text-xs text-zinc-400">Spotify App</div>
+            <div class="text-sm font-semibold text-[#1db954] mt-1">Minimized</div>
+          </div>
+          <div class="p-3 rounded-xl bg-white/[0.04] border border-white/10">
+            <div class="text-xs text-zinc-400">Notch Status</div>
+            <div class="text-sm font-semibold text-white mt-1">Always on Top</div>
+          </div>
+        </div>
+        <div class="text-xs text-zinc-500">No hunting through 18 browser tabs or Alt-Tabbing to change your vibe.</div>
+      `,
+      figma: `
+        <div class="flex items-center justify-between text-xs text-zinc-400 border-b border-white/10 pb-3">
+          <span class="text-zinc-200 font-medium">Liquid Glass Hero — Design System</span>
+          <span class="px-2 py-0.5 rounded bg-white/10 text-zinc-300">100%</span>
+        </div>
+        <div class="my-5 flex items-center justify-center py-4">
+          <div class="px-6 py-4 rounded-2xl border border-dashed border-white/25 text-center">
+            <div class="text-xs text-zinc-400">Selected Frame</div>
+            <div class="text-sm font-medium text-white mt-1">Hero_Glass_Card (560 × 320)</div>
+          </div>
+        </div>
+        <div class="text-xs text-zinc-500">Keep designing uninterrupted—tap the Notch at the top whenever you need a new playlist.</div>
+      `
+    };
+
+    const simScreen = document.getElementById('simulated-screen');
+    function setScene(key) {
+      simScreen.innerHTML = SCENES[key] || SCENES.vscode;
+      document.querySelectorAll('.scene-btn').forEach(b => {
+        const active = b.dataset.scene === key;
+        b.className = active
+          ? 'scene-btn px-3.5 py-1.5 rounded-full text-xs font-medium bg-white/15 text-white cursor-pointer'
+          : 'scene-btn px-3.5 py-1.5 rounded-full text-xs font-medium text-zinc-400 hover:text-white cursor-pointer';
+      });
+    }
+    document.querySelectorAll('.scene-btn').forEach(b => b.addEventListener('click', () => setScene(b.dataset.scene)));
+    setScene('vscode');
+
+    // FAQ accordion
+    document.querySelectorAll('.faq-item').forEach(item => {
+      item.addEventListener('click', () => {
+        const body = item.querySelector('.faq-body');
+        const plus = item.querySelector('.faq-plus');
+        const open = !body.classList.contains('hidden');
+        body.classList.toggle('hidden', open);
+        plus.textContent = open ? '+' : '−';
+      });
+    });
+
+    syncTrack();
+    syncPlay();
+  </script>
+</body>
+</html>
