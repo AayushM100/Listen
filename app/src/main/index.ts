@@ -30,7 +30,7 @@ function createWindow() {
     hasShadow: false,
     show: false,
     webPreferences: {
-      preload: path.join(__dirname, '../preload/index.js'),
+      preload: path.join(__dirname, '../dist-electron/preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
     },
@@ -44,8 +44,7 @@ function createWindow() {
 
   // Load the renderer
   if (process.env.NODE_ENV === 'development') {
-    mainWindow.loadURL('http://localhost:5173')
-    mainWindow.webContents.openDevTools({ mode: 'detach' })
+    mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL!)
   } else {
     mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'))
   }

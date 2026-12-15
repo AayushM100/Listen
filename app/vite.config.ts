@@ -1,13 +1,15 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import tailwindcss from '@tailwindcss/vite'
-import { viteElectron } from 'vite-plugin-electron/simple'
+import electron from 'vite-plugin-electron/simple'
+import renderer from 'vite-plugin-electron-renderer'
+import path from 'node:path'
 
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
-    viteElectron({
+    electron({
       main: {
         entry: 'src/main/index.ts',
         vite: {
@@ -15,24 +17,35 @@ export default defineConfig({
             rollupOptions: {
               external: ['electron'],
             },
+            outDir: 'dist-electron',
           },
         },
       },
       preload: {
         input: 'src/preload/index.ts',
-      },
-      renderer: {
         vite: {
           build: {
+            outDir: 'dist-electron',
             rollupOptions: {
-              external: ['electron'],
+              output: {
+                entryFileNames: 'preload.js',
+              },
             },
           },
         },
       },
+      renderer: {
+        nodeIntegration: false,
+      },
     }),
+    renderer(),
   ],
   build: {
     minify: 'esbuild',
+  },
+  resolve: {
+    alias: {
+      '@': path.resolve(__dirname, './src/renderer'),
+    },
   },
 })

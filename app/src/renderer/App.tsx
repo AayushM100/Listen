@@ -29,7 +29,6 @@ const springTransition = {
 
 function App() {
   const [isExpanded, setIsExpanded] = useState(false)
-  const [isVisible, setIsVisible] = useState(true)
   const notchRef = useRef<HTMLDivElement>(null)
 
   const dragStartRef = useRef<{ x: number; y: number } | null>(null)
@@ -43,13 +42,7 @@ function App() {
     return cleanup
   }, [])
 
-  // Get initial state from main process
-  useEffect(() => {
-    window.electronAPI.notchGetInitialState().then((state) => {
-      setIsExpanded(state.isExpanded)
-      setIsVisible(state.isVisible)
-    })
-  }, [])
+  // Get initial state from main process (no need to track visibility in React state)
 
   const handleMouseDown = (e: React.MouseEvent) => {
     dragStartRef.current = { x: e.screenX, y: e.screenY }
@@ -94,7 +87,6 @@ function App() {
   const handleDoubleClick = () => {
     // Toggle visibility on double click
     window.electronAPI.notchToggleVisibility()
-    setIsVisible((v) => !v)
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -107,7 +99,7 @@ function App() {
   return (
     <motion.div
       ref={notchRef}
-      className="fixed top-0 left-1/2 -translate-x-1/2 z-[9999]"
+      className="fixed top-0 left-1/2 -translate-x-1/2 z-9999"
       style={{
         width: isExpanded ? EXPANDED_WIDTH : INITIAL_WIDTH,
         height: isExpanded ? EXPANDED_HEIGHT : INITIAL_HEIGHT,
