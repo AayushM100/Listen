@@ -8,5 +8,12 @@ electron.contextBridge.exposeInMainWorld("electronAPI", {
 	onExpandChanged: (callback) => {
 		electron.ipcRenderer.on("notch:expand-changed", (_event, expanded) => callback(expanded));
 		return () => electron.ipcRenderer.removeAllListeners("notch:expand-changed");
-	}
+	},
+	authLogin: () => electron.ipcRenderer.invoke("auth:login"),
+	authCancel: () => electron.ipcRenderer.invoke("auth:cancel"),
+	authGetToken: () => electron.ipcRenderer.invoke("auth:getToken"),
+	authLogout: () => electron.ipcRenderer.invoke("auth:logout"),
+	authSetCustomClientId: (clientId) => electron.ipcRenderer.invoke("auth:setCustomClientId", clientId),
+	authGetCustomClientId: () => electron.ipcRenderer.invoke("auth:getCustomClientId"),
+	authIsAuthenticated: () => electron.ipcRenderer.invoke("auth:isAuthenticated")
 });

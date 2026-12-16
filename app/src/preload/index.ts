@@ -9,4 +9,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.on('notch:expand-changed', (_event, expanded) => callback(expanded))
     return () => ipcRenderer.removeAllListeners('notch:expand-changed')
   },
+  // Auth methods
+  authLogin: () => ipcRenderer.invoke('auth:login'),
+  authCancel: () => ipcRenderer.invoke('auth:cancel'),
+  authGetToken: () => ipcRenderer.invoke('auth:getToken'),
+  authLogout: () => ipcRenderer.invoke('auth:logout'),
+  authSetCustomClientId: (clientId: string) => ipcRenderer.invoke('auth:setCustomClientId', clientId),
+  authGetCustomClientId: () => ipcRenderer.invoke('auth:getCustomClientId'),
+  authIsAuthenticated: () => ipcRenderer.invoke('auth:isAuthenticated'),
 })

@@ -34,9 +34,7 @@ export default defineConfig({
           },
         },
       },
-      renderer: {
-        nodeIntegration: false,
-      },
+      renderer: {},
     }),
     renderer(),
   ],
