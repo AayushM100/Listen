@@ -130,7 +130,10 @@ export async function checkSavedTrack(trackId: string): Promise<boolean> {
     method: 'GET',
     headers: { Authorization: `Bearer ${token}` },
   })
-  if (!res.ok) return false
+  if (!res.ok) {
+  console.warn('checkSavedTrack failed:', res.status)
+  return false
+}
   const data = (await res.json()) as boolean[]
   return Boolean(data[0])
 }

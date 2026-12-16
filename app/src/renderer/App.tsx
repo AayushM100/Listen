@@ -304,6 +304,7 @@ function App() {
   const interpolationIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const lastServerProgressRef = useRef<number>(0)
   const lastServerTimestampRef = useRef<number>(0)
+  const rateLimitedUntilRef = useRef<number>(0)
 
   const currentWidth = !isAuthenticated
     ? showSettings
@@ -346,6 +347,7 @@ function App() {
 
   const fetchPlaybackState = useCallback(async (): Promise<PlaybackState | null> => {
     try {
+      if (Date.now() < rateLimitedUntilRef.current) return null
       const state = await getPlaybackState()
       setPlaybackState(state)
       if (state) {
@@ -368,6 +370,12 @@ function App() {
       }
       return state
     } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error)
+      const match = msg.match(/Retry after (\d+)s/i)
+      if (match) {
+        const waitSec = Math.max(5, parseInt(match[1], 10))
+        rateLimitedUntilRef.current = Date.now() + waitSec * 1000
+      }
       console.error('Failed to fetch playback state:', error)
       return null
     }
@@ -459,6 +467,12 @@ function App() {
           }
         }
       } catch (error) {
+        const msg = error instanceof Error ? error.message : String(error)
+        const match = msg.match(/Retry after (\d+)s/i)
+        if (match) {
+          const waitSec = Math.max(5, parseInt(match[1], 10))
+          rateLimitedUntilRef.current = Date.now() + waitSec * 1000
+        }
         console.error('Polling failed:', error)
       }
     }, pollMs)
@@ -661,17 +675,18 @@ function App() {
   }
 
   const handleHeartClick = async () => {
-    if (!playbackState?.item?.id || !isAuthenticated) return
+    const trackId = playbackState?.item?.id
+    if (!trackId || !isAuthenticated) return
+    const nextSaved = !heartSaved
+    setHeartSaved(nextSaved)
     try {
-      const isSaved = await checkSavedTrack(playbackState.item.id)
-      if (isSaved) {
-        await removeTrack(playbackState.item.id)
-        setHeartSaved(false)
+      if (nextSaved) {
+        await saveTrack(trackId)
       } else {
-        await saveTrack(playbackState.item.id)
-        setHeartSaved(true)
+        await removeTrack(trackId)
       }
     } catch (error) {
+      setHeartSaved(!nextSaved)
       console.error('Heart toggle failed:', error)
     }
   }
@@ -1185,7 +1200,7 @@ function App() {
               onClick={(e) => {
                 e.stopPropagation()
                 setIsExpanded(true)
-                window.electronAPI.notchResize(EXPANDED_WIDTH, EXPANDED_HEIGHT)
+                window.electronAPI.notchResize(EXPANDED_WIDTH, showPlaylists ? EXPANDED_HEIGHT : 205)
               }}
               aria-label="Expand"
             >
@@ -1273,6 +1288,8 @@ function App() {
                   : 'rgba(255, 255, 255, 0.15)',
               }}
               whileTap={{ scale: 0.9 }}
+              onPointerDown={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
               onClick={handleHeartClick}
               aria-label={heartSaved ? 'Unlike' : 'Like'}
             >
