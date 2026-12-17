@@ -233,4 +233,8 @@ Contributions, bug reports, and feature requests are welcome!
 
 ## License
 
+<<<<<<< HEAD
 MIT License. Not affiliated with Spotify or Apple.
+=======
+MIT License. Not affiliated with Spotify or Apple.
+>>>>>>> a1b301f3bd465a2bade493b671cc4a123a60cc61
