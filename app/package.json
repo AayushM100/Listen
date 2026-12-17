@@ -1,14 +1,42 @@
 {
-  "name": "app",
+  "name": "listen",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "main": "dist-electron/index.js",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "package": "tsc -b && vite build && electron-builder",
     "lint": "oxlint",
     "preview": "vite preview"
+  },
+  "build": {
+    "appId": "com.aayush.listen",
+    "productName": "Listen",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "mac": {
+      "target": ["dmg"]
+    }
   },
   "dependencies": {
     "esbuild": "^0.28.2",
